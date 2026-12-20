@@ -1,0 +1,198 @@
+{% load i18n %}
+
+<h4>{% trans "Request Summary" %}</h4>
+<table>
+  <thead>
+    <tr>
+      <th>{% trans "Metric" %}</th>
+      <th>{% trans "Value" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>{% trans "Active Environment" %}</td>
+      <td><code>{{ environment.active_environment }}</code></td>
+    </tr>
+    <tr>
+      <td>{% trans "API Origin" %}</td>
+      <td>
+        <code>{{ environment.api_base_url }}</code>
+        {% if environment.api_base_url_trusted %}
+          ({% trans "verified" %})
+        {% else %}
+          ({% trans "untrusted" %})
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td>{% trans "Outbound Paymos API v1 Calls" %}</td>
+      <td>
+        {{ summary.api_call_count }}
+        ({{ summary.total_api_ms }} ms{% if summary.api_error_count %}, {{ summary.api_error_count }} {% trans "error(s)" %}{% endif %})
+        {% if dropped_api_calls %}
+          — {{ dropped_api_calls }} {% trans "dropped over per-request cap" %} ({{ max_entries }})
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td>{% trans "Inbound Paymos Webhook Deliveries" %}</td>
+      <td>
+        {{ summary.webhook_count }}
+        ({{ summary.webhook_valid_count }} {% trans "valid" %}, {{ summary.webhook_invalid_count }} {% trans "invalid" %}, {{ summary.webhook_replayed_count }} {% trans "replayed" %})
+        {% if dropped_webhook_deliveries %}
+          — {{ dropped_webhook_deliveries }} {% trans "dropped over per-request cap" %} ({{ max_entries }})
+        {% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+{% if environment.warnings %}
+<h4>{% trans "Configuration Warnings" %}</h4>
+<ul>
+  {% for warning in environment.warnings %}
+    <li>{{ warning }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h4>{% trans "Outbound Paymos API v1 Calls" %}</h4>
+{% if api_calls %}
+<table>
+  <thead>
+    <tr>
+      <th>{% trans "Method" %}</th>
+      <th>{% trans "Path" %}</th>
+      <th>{% trans "Host" %}</th>
+      <th>{% trans "Status" %}</th>
+      <th>{% trans "Duration (ms)" %}</th>
+      <th>{% trans "Auth Status" %}</th>
+      <th>{% trans "RFC 9457 Error" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for call in api_calls %}
+    <tr>
+      <td><code>{{ call.method }}</code></td>
+      <td><code>{{ call.path }}{{ call.query }}</code></td>
+      <td>
+        <code>{{ call.host }}</code>
+        {% if not call.origin_trusted %}({% trans "untrusted" %}){% endif %}
+      </td>
+      <td>{% if call.status_code %}{{ call.status_code }}{% else %}—{% endif %}</td>
+      <td>{{ call.duration_ms }}</td>
+      <td><code>{{ call.auth_scheme_status }}</code></td>
+      <td>
+        {% if call.error_code or call.error_detail %}
+          {% if call.error_code %}<code>{{ call.error_code }}</code>{% endif %}
+          {% if call.error_detail %} {{ call.error_detail }}{% endif %}
+        {% else %}
+          —
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{% trans "No outbound Paymos API v1 calls were recorded during this request." %}</p>
+{% endif %}
+
+<h4>{% trans "Inbound Paymos Webhook Deliveries" %}</h4>
+{% if webhook_deliveries %}
+<table>
+  <thead>
+    <tr>
+      <th>{% trans "Event ID" %}</th>
+      <th>{% trans "Event Type" %}</th>
+      <th>{% trans "Verification" %}</th>
+      <th>{% trans "Secret Slot" %}</th>
+      <th>{% trans "Tolerance / Skew (s)" %}</th>
+      <th>{% trans "RFC 9457 Problem" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for delivery in webhook_deliveries %}
+    <tr>
+      <td><code>{{ delivery.event_id }}</code></td>
+      <td>
+        <code>{{ delivery.event_type }}</code>
+        {% if delivery.is_known_event_type %}
+          ({% trans "canonical" %})
+        {% else %}
+          ({% trans "custom" %})
+        {% endif %}
+      </td>
+      <td><code>{{ delivery.verification_status }}</code></td>
+      <td><code>{{ delivery.secret_slot }}</code></td>
+      <td>
+        {% if delivery.tolerance_seconds is not None %}{{ delivery.tolerance_seconds }}{% else %}—{% endif %}
+        /
+        {% if delivery.skew_seconds is not None %}{{ delivery.skew_seconds }}{% else %}—{% endif %}
+      </td>
+      <td>
+        {% if delivery.problem_status %}
+          <code>HTTP {{ delivery.problem_status }}</code>
+          {% if delivery.problem_code %}<code>{{ delivery.problem_code }}</code>{% endif %}
+          {% if delivery.problem_detail %} {{ delivery.problem_detail }}{% endif %}
+        {% else %}
+          —
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{% trans "No inbound Paymos webhook deliveries were recorded during this request." %}</p>
+{% endif %}
+
+<h4>{% trans "Environment & Canonical Paymos Catalog" %}</h4>
+<table>
+  <thead>
+    <tr>
+      <th>{% trans "Component" %}</th>
+      <th>{% trans "Status / Masked Prefix" %}</th>
+      <th>{% trans "Details" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for cred in environment.credentials %}
+    <tr>
+      <td>{{ cred.label }}</td>
+      <td><code>{{ cred.masked_key }}</code></td>
+      <td>{% trans "env" %}: <code>{{ cred.environment }}</code>, {% trans "role" %}: <code>{{ cred.role }}</code>, {% trans "status" %}: <code>{{ cred.status }}</code></td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td>{% trans "Webhook Signing Secrets" %}</td>
+      <td><code>{{ environment.webhook_secret_status }}</code></td>
+      <td>
+        {% trans "primary" %}: {% if environment.webhook_secret_configured %}{% trans "configured" %}{% else %}{% trans "not configured" %}{% endif %},
+        {% trans "previous (rotation)" %}: {% if environment.webhook_previous_secret_configured %}{% trans "configured" %}{% else %}{% trans "not configured" %}{% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td>{% trans "Supported Assets" %}</td>
+      <td>{% trans "4 stablecoins + 1 gold-backed asset" %}</td>
+      <td>
+        {% trans "Stablecoins" %} ({{ environment.catalog.stablecoin_decimals }}dp): <code>{{ environment.catalog.stablecoins|join:", " }}</code>;
+        {% trans "Gold-backed asset" %} ({{ environment.catalog.gold_backed_decimals }}dp): <code>{{ environment.catalog.gold_backed_assets|join:", " }}</code>
+      </td>
+    </tr>
+    <tr>
+      <td>{% trans "Supported Networks" %}</td>
+      <td>{{ environment.catalog.deposit_network_count }} {% trans "deposit" %} / {{ environment.catalog.withdrawal_network_count }} {% trans "withdrawal" %}</td>
+      <td>{% trans "Deposit-only networks" %}: <code>{{ environment.catalog.deposit_only_networks|join:", " }}</code></td>
+    </tr>
+    <tr>
+      <td>{% trans "Invoicing Fiats & Events" %}</td>
+      <td>{{ environment.catalog.fiat_currency_count }} {% trans "ISO 4217 fiats" %} · {{ environment.catalog.webhook_event_count }} {% trans "webhook events" %}</td>
+      <td>
+        <a href="https://paymos.io/docs/testing" rel="noopener noreferrer" target="_blank">{% trans "Testing Docs" %}</a> ·
+        <a href="https://paymos.io/docs/webhooks/verify" rel="noopener noreferrer" target="_blank">{% trans "Webhook Verification" %}</a> ·
+        <a href="https://paymos.io/docs/errors/codes" rel="noopener noreferrer" target="_blank">{% trans "Error Codes" %}</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
