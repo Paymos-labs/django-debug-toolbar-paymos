@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "django-debug-toolbar-paymos"
-version = "1.0.0"
+version = "1.0.1"
 description = "Django Debug Toolbar panel for tracing Paymos Merchant API v1 calls, webhook signature verifications, RFC 9457 ProblemDetails errors, and environment sanity with fail-closed secret redaction"
 readme = "README.md"
 license = "MIT"

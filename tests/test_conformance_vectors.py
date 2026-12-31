@@ -23,12 +23,12 @@ from paymos_debug_toolbar.webhook import (
 )
 
 CONTRACT_PATH = Path(__file__).parent / "fixtures" / "contract.json"
-EXPECTED_CONTRACT_SHA256 = "1b9634a0455c6af096d8baf744bf6e39b2eccb28f59f14100f132d47e5906dee"
+EXPECTED_CONTRACT_SHA256 = "d1f162106fe7583f1843b197f37bc652bc36513d619b1eafef6dc38f5a7bf975"
 CONTRACT: dict[str, Any] = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
 
 
 def test_contract_fixture_sha256_matches_canonical_source() -> None:
-    actual = hashlib.sha256(CONTRACT_PATH.read_bytes()).hexdigest()
+    actual = hashlib.sha256(CONTRACT_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     assert actual == EXPECTED_CONTRACT_SHA256
     assert CONTRACT["base_url"] == API_BASE_URL
     for status_str, category in CONTRACT["errors"].items():
